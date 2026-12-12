@@ -75,7 +75,7 @@ flowchart TD
 | 人 | 红线与成功标准、是否接受默认值、单次失败是否确认退化、是否放行、是否锁基线、是否提交 |
 | 代码 | 语法/AST/危险模式、沙箱执行与文件快照、dry-run 拦截、门禁计算、报告生成 |
 
-原则：**AI 的判断是否决；凡涉及存量基线、退化确认与放行，必须人拍板。** 失败用例先标 `FAIL_PENDING_CONFIRM`，重跑一次或人工确认后才写 `REGRESSION`。
+原则：**AI 的判断是否决；凡涉及存量基线、退化确认与放行，必须人拍板。** 失败用例先标 `FAIL_PENDING_CONFIRM`，重跑一次或人工确认后才写 `REGRESSION`。三个不可跳过的断点（Gate 1 好坏标准 / Gate 2 失败处置 / Gate 3 回流锁基线）及提问模板见 [SKILL.md](skill-verifier/SKILL.md)。
 
 ## 5. 报告内容
 

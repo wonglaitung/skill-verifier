@@ -67,6 +67,7 @@ evals/baseline.json 追加用例 + 版本递增
 ## 变更流程
 
 - 改代码或设计前先读 `docs/ARCHITECTURE.md`、`docs/DATA_CONTRACTS.md` 和相关脚本；规约以 `convention/00-编码规约.md` 原文为准。
+- 涉及基线、门禁放行、共享资产写入与对外提交必须走人工断点，见 `convention/00-编码规约.md` 第 8 条与 `skill-verifier/SKILL.md` 的 Gate 1/2/3。
 - 可用技能/命令：元技能 `skill-verifier`（`skill-verifier/SKILL.md`）、`/bootstrap-docs`（新项目文档初始化）。
 - 技能与命令不是热加载；新增或修改 `.opencode/` 后需重启 opencode。
 

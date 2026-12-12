@@ -2,7 +2,10 @@
   "$schema": "https://opencode.ai/config.json",
   "instructions": ["AGENTS.md", "维护方案.md", "docs/DATA_CONTRACTS.md"],
   "permission": {
-    "edit": "allow",
+    "edit": {
+      "*": "allow",
+      "**/evals/baseline.json": "ask"
+    },
     "read": "allow",
     "bash": {
       "*": "ask",

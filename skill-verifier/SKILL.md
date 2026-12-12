@@ -17,7 +17,7 @@ description: >
 1. **存量优先**：core 用例 `PASS -> FAIL` 才阻断。单次失败先重跑一次或向开发者确认，不直接判存量退化。
 2. **默认干跑**：动态执行只在临时沙箱；脚本需接入 `verifier_guard`，未接入的写操作/网络调用记为 P1。
 3. **四维归因**：触发与边界、指令与上下文、脚本与工程、安全与合规；只改病灶，不顺手重写。
-4. **交互克制**：自动分析 `git diff`、SKILL.md 与脚本后，最多 1 轮确认业务红线、成功标准、负样本与挡板偏好。
+4. **人工断点不可跳过**：自动分析 `git diff`、SKILL.md 与脚本后，用 Gate 1 一次性确认红线、成功标准、负样本与挡板偏好；失败定性与基线写入另有 Gate 2/3，不得自动推进。
 5. **近似声明**：纯提示词技能的"触发决策"由本 agent 按 SKILL.md 与同库描述判断，报告中标注为近似判断，不冒充真实路由实测。
 
 ## 资产约定
@@ -25,6 +25,66 @@ description: >
 - 目标技能：`<target_skill_dir>`，同级技能根目录 `<skills_root>`
 - 存量基线：`<target_skill_dir>/evals/baseline.json`，首次验收不存在时按 `skill-verifier/evals/baseline.template.json` 冷启动
 - 报告输出：`<target_skill_dir>/evals/audit_runs/<run_id>/audit_report.md`
+
+## 人工断点（不可跳过）
+
+本技能是 AI-in-the-loop，不是自动执行器。涉及红线确认、退化定性、基线写入的决定必须由人拍板。
+
+硬规则：
+
+- 每个断点用 `question` 工具给出具体选项，并把证据（复现输入、基线对比、静态发现）贴进问题；纯文本回复只是兜底。
+- 等待用户选择后才继续；**不得从沉默或默认值推断批准**。用户不在就停在断点，只交付已生成的草稿/报告。
+- 断点通过前：不得写入 `evals/baseline.json`，不得把失败标成 `REGRESSION`，不得宣称门禁 PASS。
+
+### Gate 1 — 好坏标准（阶段 3 干跑前）
+
+```json
+{
+  "questions": [{
+    "question": "确认本次红线/成功标准/负样本/挡板场景：…",
+    "header": "Gate 1 好坏标准",
+    "options": [
+      {"label": "确认", "description": "按草案进入干跑"},
+      {"label": "我来补充", "description": "我给出红线或成功标准"},
+      {"label": "取消", "description": "停止本次验收"}
+    ]
+  }]
+}
+```
+
+### Gate 2 — 失败处置（出现 FAIL 或 P0 时）
+
+```json
+{
+  "questions": [{
+    "question": "用例 <id> 失败：<现象>，基线 <last_status>，本次 <current>。如何定性？",
+    "header": "Gate 2 失败处置",
+    "options": [
+      {"label": "重跑一次再判", "description": "先排除抖动"},
+      {"label": "确认 REGRESSION", "description": "存量退化，阻断"},
+      {"label": "标 NEW_ISSUE", "description": "新问题，按严重级处理"},
+      {"label": "修后重跑", "description": "应用修复建议再验"},
+      {"label": "我来定论", "description": "我给出结论，照此记录"}
+    ]
+  }]
+}
+```
+
+### Gate 3 — 回流锁基线（报告完成后）
+
+```json
+{
+  "questions": [{
+    "question": "是否把用例 <ids> 写入 evals/baseline.json 并将版本升到 <version>？",
+    "header": "Gate 3 回流锁基线",
+    "options": [
+      {"label": "是，写入并升版本", "description": "确认回流并锁定新基线"},
+      {"label": "否，只交付报告", "description": "不改基线"},
+      {"label": "取消", "description": "不回流也不交付"}
+    ]
+  }]
+}
+```
 
 ## 工作流（5 阶段）
 
@@ -42,7 +102,7 @@ python <verifier_dir>/scripts/static_scanner.py --target <target_skill_dir> --sk
 
 ### 阶段 3：一轮对齐"好与坏"
 
-给出自动草案，再向开发者确认三点：绝对不能做的红线；除不报错外必须满足的 2~3 条成功标准；不该触发的负样本与挡板模拟场景（如 200/404/超时）。开发者明确接受默认值后才按默认推进。
+执行 Gate 1：给出自动草案（绝对不能做的红线、除不报错外必须满足的 2~3 条成功标准、不该触发的负样本与挡板场景），用 `question` 工具确认并等待。只有用户明确确认后才进入阶段 4；用户补充时按其补充修订草案后重问。
 
 ### 阶段 4：沙箱干跑
 
@@ -67,9 +127,10 @@ python <verifier_dir>/scripts/audit_report.py --target <target_skill_dir> --inpu
 
 回流规则：
 
-- 门禁通过或开发者明确放行后，把确认的新红线、边界/负样本与有效挡板配置追加进 `evals/baseline.json`，版本号递增。
-- 失败用例先重跑一次或人工确认；确认 `REGRESSION` 或存在 P0 则保持阻断，不锁基线。
-- 应用修复建议后重跑一轮，确认问题解决且存量零退化再锁基线。
+- 生成报告前先执行 Gate 2 处置所有 FAIL/P0；未定性的失败只能写 `FAIL_PENDING_CONFIRM`。
+- 报告生成后执行 Gate 3：只有用户明确确认回流，才把新红线、边界/负样本与有效挡板配置写入 `evals/baseline.json` 并递增版本号。
+- Gate 3 未通过或存在未解决的 `REGRESSION`/P0 时保持阻断，不锁基线；用户不在就停在断点，只交付报告。
+- 应用修复建议后重跑一轮，确认问题解决且存量零退化，再回到 Gate 3。
 
 ## 已知边界
 

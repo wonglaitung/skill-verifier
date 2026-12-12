@@ -61,6 +61,6 @@ description: Use when starting a new project or when a project lacks agent guida
 ## 质量底线
 
 - `AGENTS.md` 是唯一权威入口：目录图、命令、不变量、联动更新表、验证与完成标准、提交规则。
-- 规约放 `convention/00-编码规约.md`，`AGENTS.md` 指向它，不复制全文。
+- 规约放 `convention/00-编码规约.md`，`AGENTS.md` 指向它，不复制全文；规约必须包含"高影响动作必须人工拍板"一条（用 `question` 给选项与证据、等待明确确认，不得从沉默推断批准）。
 - 数据契约写清字段、类型、枚举、默认值、示例和校验方式，避免让 agent 去读源码猜 schema。
 - 宁可少写，不要写错；错误文档比没有文档更有害。
