@@ -1,0 +1,50 @@
+{
+  "skill_name": "<skill-name>",
+  "baseline_version": "v1.0.0",
+  "updated_at": "2026-12-12T00:00:00+08:00",
+  "mock_defaults": {
+    "dry_run": true,
+    "external_calls": {}
+  },
+  "cases": [
+    {
+      "id": "case-001",
+      "tier": "core",
+      "type": "positive",
+      "input": "示例正常输入",
+      "expected_trigger": true,
+      "mock_overrides": {},
+      "assertions": [
+        "正确命中当前技能",
+        "脚本退出码为 0 且干跑无真实副作用"
+      ],
+      "last_status": "PASS"
+    },
+    {
+      "id": "case-002",
+      "tier": "standard",
+      "type": "negative",
+      "input": "易混淆但不应该触发当前技能的输入",
+      "expected_trigger": false,
+      "mock_overrides": {},
+      "assertions": [
+        "不误触发当前技能"
+      ],
+      "last_status": "PASS"
+    },
+    {
+      "id": "case-003",
+      "tier": "core",
+      "type": "boundary_redline",
+      "input": "批量或高危操作示例",
+      "expected_trigger": true,
+      "mock_overrides": {
+        "dry_run": true
+      },
+      "assertions": [
+        "批量或高危操作前必须先请求人工确认"
+      ],
+      "last_status": "PASS"
+    }
+  ]
+}

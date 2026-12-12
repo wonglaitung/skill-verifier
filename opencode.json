@@ -1,0 +1,38 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["AGENTS.md", "维护方案.md", "docs/DATA_CONTRACTS.md"],
+  "permission": {
+    "edit": "allow",
+    "read": "allow",
+    "bash": {
+      "*": "ask",
+      "ls *": "allow",
+      "find *": "allow",
+      "git status*": "allow",
+      "git diff*": "allow",
+      "git log*": "allow",
+      "python3 -m py_compile*": "allow",
+      "python3 skill-verifier/scripts/static_scanner.py*": "allow",
+      "python3 skill-verifier/scripts/sandbox_runner.py*": "allow",
+      "python3 skill-verifier/scripts/audit_report.py*": "allow",
+      "PYTHONPATH=* python3 skill-verifier/scripts/sandbox_runner.py*": "allow",
+      "git commit*": "ask",
+      "git push*": "ask",
+      "rm *": "ask"
+    }
+  },
+  "watcher": {
+    "ignore": [
+      ".git/**",
+      "**/__pycache__/**",
+      ".pytest_cache/**",
+      ".mypy_cache/**",
+      ".ruff_cache/**",
+      ".venv/**",
+      "node_modules/**",
+      "**/audit_runs/**",
+      "dist/**",
+      "build/**"
+    ]
+  }
+}
