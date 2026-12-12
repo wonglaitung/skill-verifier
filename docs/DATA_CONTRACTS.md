@@ -48,7 +48,7 @@
 | `sandbox_and_mock.sandbox_isolated` | bool | 否 | 默认 `true` |
 | `sandbox_and_mock.dry_run_enabled` | bool | 否 | 默认 `true` |
 | `sandbox_and_mock.mock_summary` | string | 否 | 一句话挡板说明 |
-| `gate_decision` | string | 否 | 显式指定则优先；否则自动判定 |
+| `gate_decision` | string | 否 | `WAIVED_WITH_APPROVAL` 需签核；core 失败/退化/P0 时不能靠 `PASS` 覆盖 |
 | `gate_reason` | string | 否 | 门禁原因 |
 | `cases` | array | 否 | 用例结果，字段见下 |
 | `findings` | array | 否 | 问题列表，字段见下 |
@@ -96,7 +96,7 @@
 ## 默认值与校验规则
 
 - `sandbox_runner`：`--mock-json` 默认 `{"dry_run": true}`，`--timeout` 默认 30 秒，stdout/stderr 只保留末尾 4000 字符。
-- `audit_report`：`gate_decision` 未给时，存在 `REGRESSION` 或 P0 finding 则 `BLOCKED`，否则 `PASS`。
+- `audit_report`：任一 `core` 用例失败、存在 `REGRESSION` 或 P0 finding 时默认 `BLOCKED`；只有显式 `gate_decision: WAIVED_WITH_APPROVAL` 且 `signoff.approver` 非空时才放行。
 - `verifier_guard`：环境变量 `SKILL_VERIFIER_DRY_RUN` 优先，其次 `SKILL_VERIFIER_MOCK_JSON`/`MOCK_FILE`，最后 `default_mock["dry_run"]`；沙箱内未显式指定时默认干跑。
 - 脱敏：key 名命中 `password/secret/token/api_key/authorization/cookie` 等写 `***REDACTED***`；值级掩码覆盖长数字串、身份证、手机号与 Bearer token，字符串截断到 500 字符。
 - 路由碰撞阈值：`jaccard >= 0.18` 或 `coverage >= 0.35`，仅作 P2 提示，不是门禁依据。

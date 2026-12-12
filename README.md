@@ -43,25 +43,36 @@ python3 $VERIFIER/scripts/audit_report.py --target $TARGET --input-json <payload
 
 ```mermaid
 flowchart TD
-    A["新增 / 修改技能<br/>SKILL.md · 脚本 · git diff"] --> B["阶段1 盘点与变更识别"]
-    subgraph CODE["确定性代码"]
-        B --> S["static_scanner.py<br/>结构 · 危险模式 · AST · 路由词面提示"]
-        S --> X["sandbox_runner.py + verifier_guard.py<br/>临时沙箱 · dry-run · 挡板 · 文件快照"]
-    end
-    subgraph AI["技能 / AI"]
-        X --> Q["阶段3 最多 1 轮确认<br/>红线 / 成功标准 / 负样本 / 挡板"]
-        Q --> J["四维归因 + 近似触发判断<br/>生成 payload"]
-    end
-    subgraph HUMAN["人"]
-        Q --> H1{"接受默认值 / 补充红线?"}
-        H1 -- 否 --> Q
-        J --> H2{"单次失败确认 / 放行?"}
-    end
-    H1 -- 是 --> J
-    H2 --> G["门禁：REGRESSION 或 P0 阻断"]
-    G --> R["audit_report.py<br/>audit_report.md"]
-    R --> F["人工确认后 baseline.json 回流 + 版本递增"]
+    A["新增 / 修改技能"] --> B{"有 evals/baseline.json?"}
+    B -- 否 --> C["冷启动：从零生成正/负/边界用例"]
+    B -- 是 --> D["加载基线：先跑 core/standard 存量用例"]
+    C --> S["static_scanner.py<br/>静态体检 + 路由提示"]
+    D --> S
+    S --> Q["Gate 1 好坏标准<br/>冷启动从零确认；重跑只确认变更"]
+    Q --> X["sandbox_runner.py + verifier_guard.py<br/>临时沙箱 · dry-run · 挡板"]
+    X --> F{"出现 FAIL / P0?"}
+    F -- 是 --> G2["Gate 2 失败处置<br/>重跑 / REGRESSION / NEW_ISSUE"]
+    F -- 否 --> J["四维归因 + 近似触发判断"]
+    G2 --> J
+    J --> R["audit_report.py → audit_report.md"]
+    R --> G3["Gate 3 回流锁基线"]
+    G3 -- 冷启动 --> N["创建 baseline v1.0.0"]
+    G3 -- 重跑 --> U["更新 baseline，版本递增"]
 ```
+
+### 首次验收 vs 后续重跑
+
+| 维度 | 第一次跑（冷启动） | 之后的重跑（有基线） |
+| :--- | :--- | :--- |
+| 前置条件 | 目标下没有 `evals/baseline.json` | 已有 baseline，含 core/standard 用例与 `last_status` |
+| Gate 1 | 从零确认红线、成功标准、负样本、挡板 | 复用基线标准，只确认本次改动或模糊点 |
+| 测试集 | 从零生成正/负/边界用例 | 先跑存量用例，再补本次新增用例 |
+| 判定标签 | `NEW_PASS` / `NEW_ISSUE` / `FAIL_PENDING_CONFIRM` | 可算出 `RETAINED` / `REGRESSION` / `FIXED` / `NEW_ISSUE` |
+| 门禁重点 | core 失败或 P0 阻断；没有"退化"概念 | 重点抓 `PASS -> FAIL` 的存量退化；core 退化直接阻断 |
+| Gate 3 | 决定是否**创建**第一版基线 | 决定是否**更新**基线并递增 `baseline_version` |
+| 用户感受 | 慢、要定义标准、要决定基线 | 快、主要看"老用例有没有掉"、只决定是否回流 |
+
+关键点：第一次跑如果没有在 Gate 3 锁定基线，下一次仍然是冷启动；只有 `baseline.json` 落盘后，重跑才会出现 `REGRESSION`。
 
 语法、危险模式、文件变更、退出码由代码裁决；"这个输入会不会触发该技能"由 agent 按 SKILL.md 与同库描述近似判断，报告里必须标注，不冒充宿主路由实测。
 
@@ -113,7 +124,7 @@ python3 -m py_compile skill-verifier/scripts/*.py
 ```
 
 - 不建完整测试套件；验证三层：`py_compile`（语法）→ dry-run 沙箱（功能）→ 报告判定（回归）。
-- 失败路径必须验证：单次 FAIL 标 `FAIL_PENDING_CONFIRM`，只有显式 `REGRESSION` 或 P0 才阻断。
+- 失败路径必须验证：单次 FAIL 标 `FAIL_PENDING_CONFIRM`；core 失败（含 `NEW_ISSUE`）、显式 `REGRESSION` 或 P0 阻断；人工放行需 `WAIVED_WITH_APPROVAL` + 签核。
 - 提交前确认：无占位符残留、`opencode.json` 可解析、`instructions` 路径均存在、无 `__pycache__/` 或 `audit_runs/` 被提交。
 - 本仓库暂未提交样例技能；试跑时用任一目标技能目录即可。
 

@@ -53,7 +53,7 @@ evals/baseline.json 追加用例 + 版本递增
 
 1. `verifier_guard.call_external` 在 dry-run 且无挡板时**不得调用 real_fn**，必须返回安全模拟响应。
 2. 未显式给 `transition` 的失败用例只能标 `FAIL_PENDING_CONFIRM`，不得自动写 `REGRESSION`。
-3. 门禁阻断条件只有两类：确认的存量退化（`PASS->FAIL`）与 P0 问题；其余为 PASS 或人工放行。
+3. 门禁阻断条件：任一 `core` 用例失败（含冷启动 `NEW_ISSUE`）、确认的存量退化（`PASS->FAIL`）或 P0 问题；人工放行必须显式 `WAIVED_WITH_APPROVAL` 且有签核，否则保持 `BLOCKED`。
 4. 报告输出只写目标技能的 `evals/audit_runs/<run_id>/`，`run_id` 带随机后缀；不覆盖历史。
 5. 沙箱使用系统临时目录，不写真实业务目录；静态扫描对未接入 Guard 的写/网络调用报 P1。
 
@@ -77,4 +77,4 @@ evals/baseline.json 追加用例 + 版本递增
 | dry-run 找不到脚本 | 沙箱返回 `ok:false` 与 error，清理临时目录 |
 | 执行超时 | 杀进程组，记录 `timed_out:true` 与累计 stderr |
 | 单次用例失败 | 标 `FAIL_PENDING_CONFIRM`；重跑一次或人工确认后才写 `REGRESSION` |
-| 报告 payload 字段缺失 | 模板默认值兜底；`gate_decision` 未给时按退化数与 P0 自动计算 |
+| 报告 payload 字段缺失 | 模板默认值兜底；`gate_decision` 未给时按 core 失败、退化数与 P0 自动计算 |

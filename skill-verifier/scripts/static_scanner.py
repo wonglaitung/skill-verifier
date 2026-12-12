@@ -8,7 +8,7 @@ from typing import Any
 
 DANGEROUS_CALLS = {"eval", "exec", "compile", "__import__"}
 SUBPROCESS_NAMES = {"run", "Popen", "call", "check_output", "check_call", "getoutput", "getstatusoutput"}
-WRITE_CALLS = {"write_text", "write_bytes", "mkdir", "rmdir", "remove", "unlink", "rmtree", "move", "replace"}
+WRITE_CALLS = {"write_text", "write_bytes", "mkdir", "makedirs", "rmdir", "remove", "unlink", "rmtree"}
 NETWORK_ROOTS = {"requests", "urllib", "urllib3", "socket", "http", "httpx", "aiohttp"}
 SHELL_RISK_PATTERNS = [
     r"\brm\s+-rf\b",
@@ -170,6 +170,8 @@ def scan_python_file(py_file: Path, skill_root: Path) -> dict[str, Any]:
     subprocess_names = {"subprocess"}
     subprocess_direct: set[str] = set()
     os_names = {"os"}
+    shutil_names = {"shutil"}
+    direct_write_calls: set[str] = set()
     getenv_names = {"getenv"}
     network_names = set(NETWORK_ROOTS)
 
@@ -182,6 +184,8 @@ def scan_python_file(py_file: Path, skill_root: Path) -> dict[str, Any]:
                     subprocess_names.add(bound)
                 elif root == "os":
                     os_names.add(bound)
+                elif root == "shutil":
+                    shutil_names.add(bound)
                 elif root in NETWORK_ROOTS:
                     network_names.add(bound)
         elif isinstance(node, ast.ImportFrom):
@@ -192,6 +196,8 @@ def scan_python_file(py_file: Path, skill_root: Path) -> dict[str, Any]:
                     subprocess_direct.add(bound)
                 elif root == "os" and alias.name == "getenv":
                     getenv_names.add(bound)
+                elif root in {"os", "shutil"} and alias.name in {"replace", "move", "remove", "unlink", "rmdir", "makedirs"}:
+                    direct_write_calls.add(bound)
 
     for node in ast.walk(tree):
         line = getattr(node, "lineno", None)
@@ -242,7 +248,10 @@ def scan_python_file(py_file: Path, skill_root: Path) -> dict[str, Any]:
                     "detail": "os.system 调用存在命令注入风险",
                 })
 
-            if name in WRITE_CALLS or (name == "open" and not parent):
+            write_call = name in WRITE_CALLS or name in direct_write_calls or (
+                name in {"replace", "move"} and (parent in os_names or parent in shutil_names)
+            )
+            if write_call or (name == "open" and not parent):
                 has_side_effect = True
                 if name == "open":
                     mode = ""

@@ -22,10 +22,10 @@ def collect_hashes(target_dir: Path) -> dict[str, str]:
         path = target_dir / rel
         if path.exists() and path.is_file():
             hashes[rel] = sha256_file(path)
-    scripts_dir = target_dir / "scripts"
-    if scripts_dir.is_dir():
-        for path in sorted(scripts_dir.rglob("*.py")):
-            hashes[str(path.relative_to(target_dir))] = sha256_file(path)
+    for path in sorted(target_dir.rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        hashes[str(path.relative_to(target_dir))] = sha256_file(path)
     return hashes
 
 
@@ -48,13 +48,22 @@ def case_label(case: dict[str, Any]) -> str:
 def decide_gate(payload: dict[str, Any], cases: list[dict[str, Any]], findings: list[dict[str, Any]]) -> tuple[str, str]:
     explicit = payload.get("gate_decision")
     reason = str(payload.get("gate_reason") or "")
+    signoff = payload.get("signoff") or {}
+    approver = str(signoff.get("approver") or "").strip()
+    has_signoff = bool(approver) and approver not in {"待确认", "待确认放行"}
     regressions = sum(1 for case in cases if case_label(case) == "REGRESSION")
+    core_failures = sum(1 for case in cases if case.get("tier") == "core" and case.get("passed") is not True)
     p0 = sum(1 for item in findings if str(item.get("severity", "")).upper() == "P0")
+    blocking = regressions or core_failures or p0
+    if blocking:
+        if explicit == "WAIVED_WITH_APPROVAL" and has_signoff:
+            return "WAIVED_WITH_APPROVAL", reason or (
+                f"人工放行：core 失败 {core_failures} 条 / 存量退化 {regressions} 条 / P0 问题 {p0} 条"
+            )
+        return "BLOCKED", f"core 用例失败 {core_failures} 条 / 存量退化 {regressions} 条 / P0 问题 {p0} 条"
     if explicit:
         return str(explicit), reason or "调用方显式指定"
-    if regressions or p0:
-        return "BLOCKED", reason or f"存量退化 {regressions} 条 / P0 问题 {p0} 条"
-    return "PASS", reason or "未发现存量退化与 P0 问题"
+    return "PASS", reason or "未发现 core 失败、存量退化与 P0 问题"
 
 
 def build_report(target_dir: Path, payload: dict[str, Any]) -> tuple[str, str, str]:
@@ -69,6 +78,7 @@ def build_report(target_dir: Path, payload: dict[str, Any]) -> tuple[str, str, s
 
     passed_count = sum(1 for case in cases if case.get("passed") is True)
     regression_count = sum(1 for case in cases if case_label(case) == "REGRESSION")
+    core_failures = sum(1 for case in cases if case.get("tier") == "core" and case.get("passed") is not True)
     p0_count = sum(1 for item in findings if str(item.get("severity", "")).upper() == "P0")
 
     lines = [
@@ -95,7 +105,7 @@ def build_report(target_dir: Path, payload: dict[str, Any]) -> tuple[str, str, s
         "## 3. 门禁结论",
         f"- 结论：**`{decision}`**",
         f"- 原因：{cell(reason, 300)}",
-        f"- 统计：用例 {passed_count}/{len(cases)} 通过，存量退化 {regression_count} 条，P0 问题 {p0_count} 条",
+        f"- 统计：用例 {passed_count}/{len(cases)} 通过，core 失败 {core_failures} 条，存量退化 {regression_count} 条，P0 问题 {p0_count} 条",
         "",
         "## 4. 用例结果",
     ])

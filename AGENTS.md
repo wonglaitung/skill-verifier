@@ -87,7 +87,7 @@ evals/baseline.json 追加用例 + 版本递增
 - 不建完整测试套件；新增/修改脚本后用样例技能跑一遍三条命令，检查输出 JSON 与 `audit_report.md` 内容。
 - 验证三层：`py_compile`（语法）→ dry-run 沙箱（功能）→ 报告判定（回归）。
 - 临时文件用系统临时目录；报告写入目标技能的 `evals/audit_runs/<run_id>/`，不写真实业务目录。
-- 失败路径必须验证：单次 FAIL 标 `FAIL_PENDING_CONFIRM`，只有显式 `transition: REGRESSION` 或 P0 才阻断。
+- 失败路径必须验证：单次 FAIL 标 `FAIL_PENDING_CONFIRM`；core 失败（含 `NEW_ISSUE`）、显式 `REGRESSION` 或 P0 阻断，人工放行需 `WAIVED_WITH_APPROVAL` + 签核。
 - 提交前至少确认：无占位符残留、`opencode.json` 可解析、`instructions` 路径均存在。
 
 ## 代码风格
