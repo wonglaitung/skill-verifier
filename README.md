@@ -14,8 +14,8 @@
 无需安装依赖：
 
 ```bash
-cd /data/skill-verifier
-VERIFIER=$PWD/skill-verifier
+cd <仓库根目录>
+VERIFIER=./skill-verifier
 TARGET=<目标技能目录>
 ROOT=<同级技能根目录>
 
@@ -137,7 +137,7 @@ python3 skill-verifier/scripts/selfcheck.py
 ## 8. 版本与安装包同步
 
 - 版本源：`skill-verifier/SKILL.md` 的 `metadata.version`。流程或脚本语义变化时执行 `python3 skill-verifier/scripts/skill_versions.py --bump`。
-- 安装包快照：`/data/opencode/portable-installer/runtime/skill-verifier-bundle` 由外部刷新脚本按本仓库 Git commit 生成，并写 `manifest.json`，记录 commit、branch、dirty、逐文件 sha256 与入口技能版本/hash。
+- 安装包快照：`<opencode-installer-dir>/portable-installer/runtime/skill-verifier-bundle` 由外部刷新脚本按本仓库 Git commit 生成，并写 `manifest.json`，记录 commit、branch、dirty、逐文件 sha256 与入口技能版本/hash。
 - 本仓库不手改安装包快照，也不在打包时隐式读取本仓库。源仓库必须干净后刷新；manifest 对不上就拒绝打包。
 - 版本号是人工标记，内容一致性由 manifest 的 commit + 文件 hash 保证。
 

@@ -12,7 +12,7 @@
 ## 目录
 
 ```text
-/data/skill-verifier/
+./
 ├── AGENTS.md                    权威开发指令（本文件）
 ├── README.md                    快速入口
 ├── 维护方案.md                   维护索引与规则
@@ -42,7 +42,7 @@
 ## 命令
 
 ```bash
-VERIFIER=/data/skill-verifier/skill-verifier
+VERIFIER=./skill-verifier
 
 python3 -m py_compile $VERIFIER/scripts/*.py
 python3 $VERIFIER/scripts/skill_versions.py --check

@@ -29,6 +29,13 @@ def collect_hashes(target_dir: Path) -> dict[str, str]:
     return hashes
 
 
+def display_target(target_dir: Path) -> str:
+    try:
+        return target_dir.resolve().relative_to(Path.cwd().resolve()).as_posix()
+    except ValueError:
+        return target_dir.name
+
+
 def cell(value: Any, limit: int = 80) -> str:
     text = str(value if value is not None else "-").replace("|", "\\|").replace("\n", " ")
     if len(text) > limit:
@@ -87,7 +94,7 @@ def build_report(target_dir: Path, payload: dict[str, Any]) -> tuple[str, str, s
         "## 1. 运行信息",
         f"- 运行编号：`{run_id}`",
         f"- 生成时间（UTC）：`{now.isoformat()}`",
-        f"- 目标技能：`{payload.get('skill_name') or target_dir.name}`（目录：`{target_dir}`）",
+        f"- 目标技能：`{payload.get('skill_name') or target_dir.name}`（目录：`{display_target(target_dir)}`）",
         f"- 变更类型：`{payload.get('change_type') or 'update'}`",
         f"- Git 提交：`{payload.get('commit_sha') or 'N/A'}`",
         "- 版本指纹（SHA-256）：",

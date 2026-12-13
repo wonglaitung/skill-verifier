@@ -27,7 +27,7 @@ skill-verifier/
 
 ## 版本与同步边界
 
-本仓库是 source of truth。`SKILL.md` 的 `metadata.version` 是人工版本标记；安装包快照由 `/data/opencode` 的刷新脚本按本仓库干净 Git commit 生成，manifest 记录 commit、branch、dirty、逐文件 sha256 与入口技能 hash。本仓库不直接修改安装包生成物，也不依赖安装包路径运行。
+本仓库是 source of truth。`SKILL.md` 的 `metadata.version` 是人工版本标记；安装包快照由外部安装器目录中的刷新脚本按本仓库干净 Git commit 生成，manifest 记录 commit、branch、dirty、逐文件 sha256 与入口技能 hash。本仓库不直接修改安装包生成物，也不依赖安装包路径运行。
 
 ## 数据流
 
