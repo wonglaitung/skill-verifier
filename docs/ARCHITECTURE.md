@@ -15,11 +15,19 @@ skill-verifier/
 │   ├── static_scanner.py          静态体检 + 路由词面碰撞提示
 │   ├── sandbox_runner.py          临时目录沙箱、挡板环境变量、限时执行、文件快照
 │   ├── verifier_guard.py          技能脚本侧：dry-run 拦截写/外部调用、故障模拟、事件脱敏
-│   └── audit_report.py            payload → 单份 audit_report.md（含版本指纹）
-└── evals/baseline.template.json   目标技能存量基线模板
+│   ├── audit_report.py            payload → 单份 audit_report.md（含版本指纹）
+│   ├── skill_versions.py          校验/递增 metadata.version
+│   └── selfcheck.py               语法/静态/沙箱/报告自检
+└── evals/
+    ├── baseline.template.json     目标技能存量基线模板
+    └── smoke-fixture/             自检夹具
 ```
 
 `.opencode/` 下的 `project-docs-bootstrap` 技能与 `/bootstrap-docs` 命令只负责新项目文档初始化，与验收运行时无关。
+
+## 版本与同步边界
+
+本仓库是 source of truth。`SKILL.md` 的 `metadata.version` 是人工版本标记；安装包快照由 `/data/opencode` 的刷新脚本按本仓库干净 Git commit 生成，manifest 记录 commit、branch、dirty、逐文件 sha256 与入口技能 hash。本仓库不直接修改安装包生成物，也不依赖安装包路径运行。
 
 ## 数据流
 
@@ -56,6 +64,7 @@ evals/baseline.json 追加用例 + 版本递增
 3. 门禁阻断条件：任一 `core` 用例失败（含冷启动 `NEW_ISSUE`）、确认的存量退化（`PASS->FAIL`）或 P0 问题；人工放行必须显式 `WAIVED_WITH_APPROVAL` 且有签核，否则保持 `BLOCKED`。
 4. 报告输出只写目标技能的 `evals/audit_runs/<run_id>/`，`run_id` 带随机后缀；不覆盖历史。
 5. 沙箱使用系统临时目录，不写真实业务目录；静态扫描对未接入 Guard 的写/网络调用报 P1。
+6. 安装包快照必须来自本仓库干净 commit；`metadata.version` 只是标记，内容一致性由 manifest 的 commit 与逐文件 hash 保证。
 
 ## 扩展点
 

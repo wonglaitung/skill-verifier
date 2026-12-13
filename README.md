@@ -22,6 +22,10 @@ ROOT=<同级技能根目录>
 # 语法检查
 python3 -m py_compile $VERIFIER/scripts/*.py
 
+# 版本与自检
+python3 $VERIFIER/scripts/skill_versions.py --check
+python3 $VERIFIER/scripts/selfcheck.py
+
 # 阶段 2：静态体检 + 路由碰撞提示
 python3 $VERIFIER/scripts/static_scanner.py --target $TARGET --skills-root $ROOT
 
@@ -110,6 +114,7 @@ flowchart TD
 | [static_scanner.py](skill-verifier/scripts/static_scanner.py) | 静态有什么坑 | 结构、危险模式、AST 风险、环境变量、路由词面提示 | 顶部常量 + 扫描函数 + `DATA_CONTRACTS.md` findings 段 |
 | [sandbox_runner.py](skill-verifier/scripts/sandbox_runner.py) / [verifier_guard.py](skill-verifier/scripts/verifier_guard.py) | 怎么安全跑 | 临时沙箱、挡板环境变量、写/外部调用拦截、事件脱敏 | 改 Guard 时必须保持 dry-run 不调用真实函数 |
 | [evals/baseline.template.json](skill-verifier/evals/baseline.template.json) + 目标技能 `evals/baseline.json` | 怎么算对 | core/standard 用例、断言、挡板默认配置、版本 | 回流递增版本；core 只增不删 |
+| [skill_versions.py](skill-verifier/scripts/skill_versions.py) / [selfcheck.py](skill-verifier/scripts/selfcheck.py) | 版本与自检 | `metadata.version` 校验/递增；语法、静态、沙箱、报告自检 | 改脚本或流程时同步 `AGENTS.md` 与本文 |
 | [docs/DATA_CONTRACTS.md](docs/DATA_CONTRACTS.md) | 字段怎么填 | baseline / payload / mock / findings schema | 改 schema 时同步 SKILL.md 与脚本 |
 
 架构与不变量见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，维护规则见 [维护方案.md](维护方案.md)，字段以 `DATA_CONTRACTS.md` 为权威摘要。
@@ -119,16 +124,24 @@ flowchart TD
 只有改动代码、脚本或资产层时才需要完整验证：
 
 ```bash
-python3 -m py_compile skill-verifier/scripts/*.py
-# 再用任一样例技能跑一遍静态扫描、dry-run 沙箱、报告生成三条命令
+python3 skill-verifier/scripts/skill_versions.py --check
+python3 skill-verifier/scripts/selfcheck.py
 ```
 
-- 不建完整测试套件；验证三层：`py_compile`（语法）→ dry-run 沙箱（功能）→ 报告判定（回归）。
+- `selfcheck.py` 固定覆盖：语法、静态扫描、沙箱挡板，以及 `PASS` / `BLOCKED` / `WAIVED_WITH_APPROVAL` / `FAIL_PENDING_CONFIRM` 四条报告门禁。
+- 不建完整测试套件；自检之外，新增/修改脚本时仍用样例技能人工跑静态扫描、dry-run 沙箱、报告生成三条命令。
 - 失败路径必须验证：单次 FAIL 标 `FAIL_PENDING_CONFIRM`；core 失败（含 `NEW_ISSUE`）、显式 `REGRESSION` 或 P0 阻断；人工放行需 `WAIVED_WITH_APPROVAL` + 签核。
 - 提交前确认：无占位符残留、`opencode.json` 可解析、`instructions` 路径均存在、无 `__pycache__/` 或 `audit_runs/` 被提交。
-- 本仓库暂未提交样例技能；试跑时用任一目标技能目录即可。
+- 自检夹具在 `evals/smoke-fixture/`；真实验收仍使用目标技能目录。
 
-## 8. 示例与命令入口
+## 8. 版本与安装包同步
+
+- 版本源：`skill-verifier/SKILL.md` 的 `metadata.version`。流程或脚本语义变化时执行 `python3 skill-verifier/scripts/skill_versions.py --bump`。
+- 安装包快照：`/data/opencode/portable-installer/runtime/skill-verifier-bundle` 由外部刷新脚本按本仓库 Git commit 生成，并写 `manifest.json`，记录 commit、branch、dirty、逐文件 sha256 与入口技能版本/hash。
+- 本仓库不手改安装包快照，也不在打包时隐式读取本仓库。源仓库必须干净后刷新；manifest 对不上就拒绝打包。
+- 版本号是人工标记，内容一致性由 manifest 的 commit + 文件 hash 保证。
+
+## 9. 示例与命令入口
 
 | 入口 | 作用 |
 | :--- | :--- |
@@ -146,7 +159,7 @@ python3 skill-verifier/scripts/static_scanner.py --target <技能目录> --skill
 python3 skill-verifier/scripts/audit_report.py --target <技能目录> --input-json '<payload.json>'
 ```
 
-## 9. 闭环与边界
+## 10. 闭环与边界
 
 改技能 → 静态扫描 + 沙箱挡板干跑 → 抓退化与四维坑 → 精准修复 → 用例回流 + 锁基线 → 下次改动自动成为存量防线。是**人/AI 在改资产，不是系统自己学会**。
 

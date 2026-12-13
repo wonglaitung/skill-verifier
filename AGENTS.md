@@ -23,9 +23,17 @@
 │   ├── DATA_CONTRACTS.md        baseline/payload/mock/findings schema
 │   └── discussion.pdf           原始需求对话（只读，不注入上下文）
 ├── skill-verifier/
-│   ├── SKILL.md                 元技能主指令：5 阶段流程与回流规则
-│   ├── scripts/*.py             四个纯标准库脚本
-│   └── evals/baseline.template.json
+│   ├── SKILL.md                 元技能主指令：5 阶段流程与回流规则；metadata.version 为同步版本
+│   ├── scripts/
+│   │   ├── audit_report.py      报告生成
+│   │   ├── sandbox_runner.py    沙箱执行
+│   │   ├── selfcheck.py         单文件自检：语法/静态/沙箱/报告
+│   │   ├── skill_versions.py    校验/递增 SKILL.md metadata.version
+│   │   ├── static_scanner.py    静态体检
+│   │   └── verifier_guard.py    挡板与事件记录
+│   ├── evals/
+│   │   ├── baseline.template.json
+│   │   └── smoke-fixture/       自检夹具，不作为真实技能
 └── .opencode/
     ├── skills/project-docs-bootstrap/  新项目文档一键生成技能
     └── commands/bootstrap-docs.md      /bootstrap-docs 命令
@@ -37,6 +45,8 @@
 VERIFIER=/data/skill-verifier/skill-verifier
 
 python3 -m py_compile $VERIFIER/scripts/*.py
+python3 $VERIFIER/scripts/skill_versions.py --check
+python3 $VERIFIER/scripts/selfcheck.py
 python3 $VERIFIER/scripts/static_scanner.py --target <目标技能目录> --skills-root <同级技能根目录>
 PYTHONPATH=$VERIFIER/scripts python3 $VERIFIER/scripts/sandbox_runner.py \
   --target <目标技能目录> --script scripts/<name>.py \
@@ -81,10 +91,12 @@ evals/baseline.json 追加用例 + 版本递增
 | 改报告字段 | `audit_report.py:build_report`；`skill-verifier/SKILL.md` payload 字段；`docs/DATA_CONTRACTS.md` payload 段 |
 | 改 baseline schema | `evals/baseline.template.json`；`docs/DATA_CONTRACTS.md`；`skill-verifier/SKILL.md` 资产约定 |
 | 改 5 阶段流程 | `skill-verifier/SKILL.md`；`维护方案.md`；`README.md` 命令 |
+| 改版本或准备同步安装包 | `SKILL.md` 的 `metadata.version`；`README.md` 同步说明；安装包快照由外部刷新脚本按 Git commit 生成，不手改 |
 
 ## 测试与验证要求
 
-- 不建完整测试套件；新增/修改脚本后用样例技能跑一遍三条命令，检查输出 JSON 与 `audit_report.md` 内容。
+- 不建完整测试套件；日常回归运行 `python3 skill-verifier/scripts/selfcheck.py`，覆盖语法、静态扫描、沙箱挡板与报告门禁。
+- 新增/修改脚本后仍用样例技能人工跑一遍三条命令，检查输出 JSON 与 `audit_report.md` 内容。
 - 验证三层：`py_compile`（语法）→ dry-run 沙箱（功能）→ 报告判定（回归）。
 - 临时文件用系统临时目录；报告写入目标技能的 `evals/audit_runs/<run_id>/`，不写真实业务目录。
 - 失败路径必须验证：单次 FAIL 标 `FAIL_PENDING_CONFIRM`；core 失败（含 `NEW_ISSUE`）、显式 `REGRESSION` 或 P0 阻断，人工放行需 `WAIVED_WITH_APPROVAL` + 签核。
@@ -109,10 +121,11 @@ evals/baseline.json 追加用例 + 版本递增
 
 一次改动完成需同时满足：
 
-1. `python3 -m py_compile skill-verifier/scripts/*.py` 通过，样例三条命令跑通。
-2. 新行为与失败路径均有验证。
-3. 文档、配置、基线模板状态一致。
-4. 明确报告：改了哪一层、行为或报告变化、是否可提交。
+1. `python3 skill-verifier/scripts/selfcheck.py` 与 `python3 skill-verifier/scripts/skill_versions.py --check` 通过。
+2. 新增/修改脚本时，样例三条命令仍跑通。
+3. 新行为与失败路径均有验证。
+4. 文档、配置、基线模板状态一致。
+5. 明确报告：改了哪一层、行为或报告变化、是否可提交。
 
 ## 提交
 
