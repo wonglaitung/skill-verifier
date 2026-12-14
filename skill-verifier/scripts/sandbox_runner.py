@@ -40,6 +40,23 @@ def diff_files(before: dict[str, str], after: dict[str, str]) -> dict[str, list[
     }
 
 
+def process_kwargs() -> dict[str, Any]:
+    if os.name == "nt":
+        return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+    return {"start_new_session": True}
+
+
+def kill_process_tree(process: subprocess.Popen) -> None:
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(process.pid)],
+            capture_output=True,
+            check=False,
+        )
+        return
+    os.killpg(process.pid, signal.SIGKILL)
+
+
 def run_in_sandbox(
     target_dir: Path,
     script_rel: str,
@@ -91,15 +108,19 @@ def run_in_sandbox(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
-            start_new_session=True,
+            **process_kwargs(),
         )
         try:
             stdout, stderr = process.communicate(timeout=timeout)
             exit_code = process.returncode
         except subprocess.TimeoutExpired:
             timed_out = True
-            os.killpg(process.pid, signal.SIGKILL)
-            stdout, stderr = process.communicate()
+            kill_process_tree(process)
+            try:
+                stdout, stderr = process.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                stdout, stderr = process.communicate()
             exit_code = -1
             stderr = (stderr or "") + f"\n执行超时（>{timeout}s）"
     except OSError as exc:

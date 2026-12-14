@@ -5,7 +5,7 @@ description: >
   沙箱干跑与挡板、四维排坑、存量基线比对与用例回流，并生成一份可读的本地审计报告。
   当开发者刚创建技能、修改了 SKILL.md 或 Python 脚本，或要求对技能做验收、回归与质量改进时触发。
 metadata:
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 # Skill Verifier（个人版）
