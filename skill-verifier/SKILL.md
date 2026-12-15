@@ -5,7 +5,7 @@ description: >
   沙箱干跑与挡板、四维排坑、存量基线比对与用例回流，并生成一份可读的本地审计报告。
   当开发者刚创建技能、修改了 SKILL.md 或 Python 脚本，或要求对技能做验收、回归与质量改进时触发。
 metadata:
-  version: 0.1.1
+  version: 0.1.2
 ---
 
 # Skill Verifier（个人版）
@@ -21,6 +21,16 @@ metadata:
 3. **四维归因**：触发与边界、指令与上下文、脚本与工程、安全与合规；只改病灶，不顺手重写。
 4. **人工断点不可跳过**：自动分析 `git diff`、SKILL.md 与脚本后，用 Gate 1 一次性确认红线、成功标准、负样本与挡板偏好；失败定性与基线写入另有 Gate 2/3，不得自动推进。
 5. **近似声明**：纯提示词技能的"触发决策"由本 agent 按 SKILL.md 与同库描述判断，报告中标注为近似判断，不冒充真实路由实测。
+
+## 预设约定（强制）
+
+含脚本的技能默认按 `skill-verifier/templates/script_with_guard.py` 编写：
+
+- 写操作必须走 `Guard.execute_write(...)`，网络调用必须走 `Guard.call_external(...)`。
+- `BASE` / `SRC` / `OUT` 等路径用命令行参数或相对路径，不硬编码绝对路径。
+- `evals/baseline.json` 必须包含写操作 dry-run、绝对路径负例、网络 mock 三类用例。
+- 不满足时静态扫描报 P1，报告显示预设不符合；不得把未接 guard/mock 当作正常排除理由。
+- verifier 不在验收阶段修改目标技能源码，预设由技能作者按模板保证。
 
 ## 资产约定
 

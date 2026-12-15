@@ -102,12 +102,33 @@ def build_report(target_dir: Path, payload: dict[str, Any]) -> tuple[str, str, s
     for rel, digest in collect_hashes(target_dir).items():
         lines.append(f"  - `{rel}`：`{digest}`")
 
+    preset = payload.get("preset") or {}
     lines.extend([
         "",
         "## 2. 隔离与挡板声明",
         f"- 沙箱隔离：`{str(sandbox.get('sandbox_isolated', True)).lower()}`",
         f"- 干跑模式：`{str(sandbox.get('dry_run_enabled', True)).lower()}`",
         f"- 挡板说明：{cell(sandbox.get('mock_summary') or payload.get('mock_summary') or '未声明，按默认干跑处理', 300)}",
+    ])
+    if preset:
+        lines.extend([
+            "",
+            "## 2.1 预设符合性",
+            f"- 结论：{'符合' if preset.get('compliant') else '不符合'}",
+            f"- 需接入 guard 的脚本：{', '.join(str(item) for item in preset.get('side_effect_scripts') or []) or '无'}",
+            f"- guard/mock 用例：{', '.join(str(item) for item in preset.get('guard_cases') or []) or '无'}",
+        ])
+        preset_scripts = preset.get("scripts") or []
+        if preset_scripts:
+            lines.append("| 脚本 | 有副作用 | 已接 guard |")
+            lines.append("| :--- | :--- | :--- |")
+            for item in preset_scripts:
+                lines.append(
+                    f"| `{cell(item.get('file'), 60)}` | "
+                    f"{'是' if item.get('side_effect') else '否'} | "
+                    f"{'是' if item.get('uses_guard') else '否'} |"
+                )
+    lines.extend([
         "",
         "## 3. 门禁结论",
         f"- 结论：**`{decision}`**",

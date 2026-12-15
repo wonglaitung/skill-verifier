@@ -39,7 +39,7 @@ python3 $VERIFIER/scripts/audit_report.py --target $TARGET --input-json <payload
 ```
 
 - `--skills-root` 省略时用目标目录的父目录；路由碰撞只是 P2 提示，不是门禁。
-- 技能脚本要接入挡板：复制 `verifier_guard.py` 到目标技能 `scripts/`，或按上面设置 `PYTHONPATH`。
+- 技能脚本预设接入挡板：直接复制 `skill-verifier/templates/script_with_guard.py`，它已从 `OPENCODE_INSTALL_ROOT` 解析 `verifier_guard.py`；写操作走 `execute_write`，网络调用走 `call_external`。
 - 报告写到 `<target>/evals/audit_runs/<run_id>/audit_report.md`，`run_id` 带随机后缀，不覆盖历史。
 - 在 opencode 里也可以说"用 skill-verifier 验收 `<目标技能目录>`"，由 [SKILL.md](skill-verifier/SKILL.md) 编排 5 阶段流程。技能与命令**不是热加载**，改完 `.opencode/` 要重启 opencode。
 
@@ -114,7 +114,7 @@ flowchart TD
 | [static_scanner.py](skill-verifier/scripts/static_scanner.py) | 静态有什么坑 | 结构、危险模式、AST 风险、环境变量、路由词面提示 | 顶部常量 + 扫描函数 + `DATA_CONTRACTS.md` findings 段 |
 | [sandbox_runner.py](skill-verifier/scripts/sandbox_runner.py) / [verifier_guard.py](skill-verifier/scripts/verifier_guard.py) | 怎么安全跑 | 临时沙箱、挡板环境变量、写/外部调用拦截、事件脱敏 | 改 Guard 时必须保持 dry-run 不调用真实函数 |
 | [evals/baseline.template.json](skill-verifier/evals/baseline.template.json) + 目标技能 `evals/baseline.json` | 怎么算对 | core/standard 用例、断言、挡板默认配置、版本 | 回流递增版本；core 只增不删 |
-| [skill_versions.py](skill-verifier/scripts/skill_versions.py) / [selfcheck.py](skill-verifier/scripts/selfcheck.py) | 版本与自检 | `metadata.version` 校验/递增；语法、静态、沙箱、报告自检 | 改脚本或流程时同步 `AGENTS.md` 与本文 |
+| [skill_versions.py](skill-verifier/scripts/skill_versions.py) / [selfcheck.py](skill-verifier/scripts/selfcheck.py) | 版本与自检 | `metadata.version` 校验/递增；语法、静态、预设符合性、沙箱、报告自检 | 改脚本或流程时同步 `AGENTS.md` 与本文 |
 | [docs/DATA_CONTRACTS.md](docs/DATA_CONTRACTS.md) | 字段怎么填 | baseline / payload / mock / findings schema | 改 schema 时同步 SKILL.md 与脚本 |
 
 架构与不变量见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，维护规则见 [维护方案.md](维护方案.md)，字段以 `DATA_CONTRACTS.md` 为权威摘要。

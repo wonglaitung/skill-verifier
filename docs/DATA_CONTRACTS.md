@@ -37,6 +37,8 @@
 | `cases[].assertions` | array[string] | 否 | 自然语言断言 |
 | `cases[].last_status` | string | 否 | 上次通过状态，通常 `PASS` |
 
+预设约定：含写操作或网络调用的技能，`cases` 必须包含写操作 `dry-run`、绝对路径负例、网络 `mock` 三类用例；静态扫描会检查，缺失报 P1。
+
 ### audit_report.py payload
 
 | 字段 | 类型 | 必填 | 说明 |
@@ -54,6 +56,7 @@
 | `findings` | array | 否 | 问题列表，字段见下 |
 | `reflux_and_baseline` | object | 否 | 改进与回流摘要 |
 | `signoff` | object | 否 | 人工确认信息 |
+| `preset` | object | 否 | 预设符合性摘要，含 `compliant` / `side_effect_scripts` / `guard_cases` / `scripts` |
 
 ### cases[] 与 findings[]
 

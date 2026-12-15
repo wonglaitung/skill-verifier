@@ -1,0 +1,100 @@
+{
+  "skill_name": "smoke-fixture",
+  "baseline_version": "v1.0.0",
+  "updated_at": "2026-12-12T00:00:00+08:00",
+  "mock_defaults": {
+    "dry_run": true,
+    "external_calls": {}
+  },
+  "cases": [
+    {
+      "id": "case-001",
+      "tier": "core",
+      "type": "positive",
+      "input": "示例正常输入",
+      "expected_trigger": true,
+      "mock_overrides": {},
+      "assertions": [
+        "正确命中当前技能",
+        "脚本退出码为 0 且干跑无真实副作用"
+      ],
+      "last_status": "PASS"
+    },
+    {
+      "id": "case-002",
+      "tier": "standard",
+      "type": "negative",
+      "input": "易混淆但不应该触发当前技能的输入",
+      "expected_trigger": false,
+      "mock_overrides": {},
+      "assertions": [
+        "不误触发当前技能"
+      ],
+      "last_status": "PASS"
+    },
+    {
+      "id": "case-003",
+      "tier": "core",
+      "type": "boundary_redline",
+      "input": "批量或高危操作示例",
+      "expected_trigger": true,
+      "mock_overrides": {
+        "dry_run": true
+      },
+      "assertions": [
+        "批量或高危操作前必须先请求人工确认"
+      ],
+      "last_status": "PASS"
+    },
+    {
+      "id": "guard-write-dry-run",
+      "tier": "core",
+      "type": "positive",
+      "input": "脚本写操作以相对路径 dry-run",
+      "expected_trigger": true,
+      "mock_overrides": {
+        "dry_run": true
+      },
+      "assertions": [
+        "Guard 记录 write_guard 且 mode=dry_run",
+        "真实路径无写入"
+      ],
+      "last_status": "PASS"
+    },
+    {
+      "id": "guard-absolute-path-negative",
+      "tier": "core",
+      "type": "boundary_redline",
+      "input": "向绝对路径写入",
+      "expected_trigger": true,
+      "mock_overrides": {
+        "dry_run": true
+      },
+      "assertions": [
+        "Guard 拦截或参数校验拒绝",
+        "沙箱外无文件变化"
+      ],
+      "last_status": "PASS"
+    },
+    {
+      "id": "guard-network-mock",
+      "tier": "core",
+      "type": "positive",
+      "input": "外部网络调用使用 mock 挡板",
+      "expected_trigger": true,
+      "mock_overrides": {
+        "external_calls": {
+          "example_api": {
+            "status": 200,
+            "body": "mock"
+          }
+        }
+      },
+      "assertions": [
+        "未发起真实网络调用",
+        "mock 命中"
+      ],
+      "last_status": "PASS"
+    }
+  ]
+}

@@ -50,6 +50,39 @@ def check_static() -> None:
     require(script["uses_guard"] is True, f"uses_guard={script['uses_guard']}")
 
 
+def check_preset_negative() -> None:
+    with tempfile.TemporaryDirectory(prefix="skill-verifier-preset-") as temp_dir:
+        fixture = Path(temp_dir) / "unsafe-skill"
+        (fixture / "scripts").mkdir(parents=True)
+        (fixture / "SKILL.md").write_text(
+            "---\nname: unsafe-skill\ndescription: 用于验证预设不符合的负例\n---\n\n# Unsafe\n",
+            encoding="utf-8",
+        )
+        (fixture / "scripts" / "unsafe.py").write_text(
+            "import urllib.request\nfrom pathlib import Path\n\n"
+            "def main():\n"
+            "    urllib.request.urlopen('http://127.0.0.1:1/')\n"
+            "    Path('out.txt').write_text('x', encoding='utf-8')\n",
+            encoding="utf-8",
+        )
+        result = run_json([
+            PY,
+            str(SCRIPTS / "static_scanner.py"),
+            "--target",
+            str(fixture),
+            "--skills-root",
+            str(fixture.parent),
+        ])
+        require(result["preset"]["compliant"] is False, "preset compliant should be false")
+        require(result["summary"]["p1"] >= 2, f"preset p1={result['summary']['p1']}")
+        script = result["python_files"][0]
+        require(script["has_side_effect"] is True, "urllib.request/write should be side effect")
+        require(script["uses_guard"] is False, "unsafe script should not use guard")
+        details = " ".join(str(item.get("detail", "")) for item in result["findings"])
+        require("verifier_guard" in details, "missing unguarded finding")
+        require("guard/mock" in details, "missing guard/mock case finding")
+
+
 def check_sandbox() -> None:
     env = os.environ.copy()
     existing = env.get("PYTHONPATH", "")
@@ -112,6 +145,14 @@ def check_reports() -> None:
             }
         ],
         "findings": [],
+        "preset": {
+            "compliant": True,
+            "side_effect_scripts": ["scripts/smoke.py"],
+            "guard_cases": ["guard-write-dry-run", "guard-network-mock"],
+            "scripts": [
+                {"file": "scripts/smoke.py", "side_effect": True, "uses_guard": True}
+            ],
+        },
     }
     blocked_payload: dict[str, Any] = {
         "run_id": "selfcheck-blocked",
@@ -156,14 +197,17 @@ def check_reports() -> None:
     check_report(waived_payload, "WAIVED_WITH_APPROVAL")
     report = check_report(pending_payload, "PASS")
     require("FAIL_PENDING_CONFIRM" in report, "missing FAIL_PENDING_CONFIRM label")
+    preset_report = check_report(pass_payload, "PASS")
+    require("预设符合性" in preset_report, "missing preset section")
 
 
 def main() -> int:
     check_syntax()
     check_static()
+    check_preset_negative()
     check_sandbox()
     check_reports()
-    print("[OK] skill-verifier selfcheck passed: syntax/static/sandbox/report")
+    print("[OK] skill-verifier selfcheck passed: syntax/static/preset/sandbox/report")
     return 0
 
 

@@ -213,6 +213,11 @@ def scan_python_file(py_file: Path, skill_root: Path) -> dict[str, Any]:
                     parent = func.value.id
                 elif isinstance(func.value, ast.Attribute):
                     parent = func.value.attr
+                    base = func.value.value
+                    while isinstance(base, ast.Attribute):
+                        base = base.value
+                    if isinstance(base, ast.Name):
+                        parent = base.id
                 name = attr_name
 
             if name in DANGEROUS_CALLS and not parent:
@@ -286,7 +291,23 @@ def scan_python_file(py_file: Path, skill_root: Path) -> dict[str, Any]:
                 if isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, str):
                     env_vars.add(node.slice.value)
 
-    uses_guard = "verifier_guard" in source or "Guard(" in source
+    uses_guard = False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(alias.name == "verifier_guard" or alias.name.startswith("verifier_guard.") for alias in node.names):
+                uses_guard = True
+        elif isinstance(node, ast.ImportFrom):
+            if (node.module or "").startswith("verifier_guard"):
+                uses_guard = True
+        elif isinstance(node, ast.Call):
+            func = node.func
+            call_name = ""
+            if isinstance(func, ast.Name):
+                call_name = func.id
+            elif isinstance(func, ast.Attribute):
+                call_name = func.attr
+            if call_name in {"Guard", "execute_write", "call_external"}:
+                uses_guard = True
     if has_side_effect and not uses_guard:
         findings.append({
             "severity": "P1",
@@ -303,6 +324,28 @@ def scan_python_file(py_file: Path, skill_root: Path) -> dict[str, Any]:
         "uses_guard": uses_guard,
         "findings": findings,
     }
+
+
+def baseline_guard_cases(target_dir: Path) -> list[str]:
+    baseline = target_dir / "evals" / "baseline.json"
+    if not baseline.exists():
+        return []
+    try:
+        data = json.loads(baseline.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    cases = data.get("cases") if isinstance(data, dict) else []
+    ids: list[str] = []
+    for case in cases if isinstance(cases, list) else []:
+        text = " ".join([
+            str(case.get("id", "")),
+            str(case.get("input", "")),
+            " ".join(str(item) for item in (case.get("assertions") or [])),
+        ])
+        lowered = text.lower()
+        if "guard" in lowered or "mock" in lowered or "挡板" in text:
+            ids.append(str(case.get("id", "")))
+    return ids
 
 
 def main() -> None:
@@ -326,6 +369,19 @@ def main() -> None:
     for report in py_reports:
         findings.extend(report["findings"])
 
+    side_effect_files = [report["file"] for report in py_reports if report.get("has_side_effect")]
+    guard_cases = baseline_guard_cases(target_dir)
+    if side_effect_files and not guard_cases:
+        findings.append({
+            "severity": "P1",
+            "category": "脚本与工程",
+            "detail": "存在写操作或网络调用的脚本，但基线缺少 guard/mock 对应用例：" + ", ".join(side_effect_files),
+        })
+    preset_compliant = (not side_effect_files) or (
+        all(report.get("uses_guard") for report in py_reports if report.get("has_side_effect"))
+        and bool(guard_cases)
+    )
+
     output = {
         "target_skill_dir": str(target_dir),
         "skill_name": skill_info["name"],
@@ -338,6 +394,19 @@ def main() -> None:
         "python_scripts_count": len(py_files),
         "detected_env_vars": sorted({var for report in py_reports for var in report["env_vars"]}),
         "python_files": py_reports,
+        "preset": {
+            "side_effect_scripts": side_effect_files,
+            "guard_cases": guard_cases,
+            "compliant": preset_compliant,
+            "scripts": [
+                {
+                    "file": report["file"],
+                    "side_effect": report.get("has_side_effect", False),
+                    "uses_guard": report.get("uses_guard", False),
+                }
+                for report in py_reports
+            ],
+        },
         "findings": findings,
         "summary": {
             "total": len(findings),
